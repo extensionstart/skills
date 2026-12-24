@@ -1,0 +1,42 @@
+{
+  "name": "extensionstart",
+  "version": "1.0.0",
+  "description": "Add payments to a Chrome, Edge or Firefox extension with Stripe, Polar or Paddle, or start a new paid extension from an open-source starter.",
+  "author": {
+    "name": "ExtensionStart",
+    "url": "https://extensionstart.com"
+  },
+  "homepage": "https://extensionstart.com",
+  "repository": "https://github.com/extensionstart/skills",
+  "license": "MIT",
+  "keywords": [
+    "chrome-extension",
+    "browser-extension",
+    "payments",
+    "stripe",
+    "polar",
+    "paddle",
+    "subscriptions",
+    "paywall",
+    "monetization",
+    "manifest-v3",
+    "wxt"
+  ],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Payments for browser extensions",
+    "shortDescription": "Charge money for a Chrome, Edge or Firefox extension",
+    "longDescription": "Two skills for paid browser extensions. One adds Stripe, Polar or Paddle payments, sign-in and a paywall to any extension, with a server that decides who has paid. The other starts a new paid extension from the open-source ExtensionStart starter.",
+    "developerName": "ExtensionStart",
+    "category": "Developer Tools",
+    "capabilities": ["Read", "Write"],
+    "websiteURL": "https://extensionstart.com",
+    "privacyPolicyURL": "https://extensionstart.com/privacy",
+    "termsOfServiceURL": "https://extensionstart.com/terms",
+    "defaultPrompt": [
+      "Add a monthly subscription to my Chrome extension",
+      "Review the payment code in my extension",
+      "Move my extension's license keys off Lemon Squeezy"
+    ]
+  }
+}
