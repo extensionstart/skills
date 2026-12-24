@@ -37,7 +37,14 @@ codex plugin marketplace add extensionstart/skills
 codex plugin add extensionstart@extensionstart
 ```
 
-**GitHub Copilot, Cursor, Gemini CLI and other agents**, with the [GitHub CLI](https://cli.github.com/manual/gh_skill_install):
+**GitHub Copilot CLI**
+
+```bash
+copilot plugin marketplace add extensionstart/skills
+copilot plugin install extensionstart@extensionstart
+```
+
+**Copilot in an editor, Cursor, Gemini CLI and other agents**, with the [GitHub CLI](https://cli.github.com/manual/gh_skill_install):
 
 ```bash
 gh skill install extensionstart/skills

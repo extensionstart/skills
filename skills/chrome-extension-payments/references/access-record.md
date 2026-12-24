@@ -7,12 +7,14 @@ One row per account, on the server, says what that account has paid for. Everyth
 | Field | Meaning |
 | --- | --- |
 | `customerId` | The provider's customer ID, when the provider has its own |
-| `subscription` | The current subscription as `{ status, plan, periodEnd }`, or `null` |
+| `subscription` | The current subscription as `{ status, plan, periodEnd, endsAt }`, or `null` |
 | `lifetime` | The ID of a paid one-time purchase that wasn't refunded, or `null` |
 | `trialUsed` | `true` once this account has had a trial |
 
 - Keep `subscription` and `lifetime` apart. With a single `plan` field, the end of an old subscription wipes out a lifetime purchase.
+- A plan that was cancelled stays `active` until its last day. `endsAt` is that day, or `null` while the plan renews. Show it: a customer who cancels and still reads "Renews on" thinks it didn't work.
 - Create the row together with the account, so there is always a row to lock.
+- Let only the server write it. On Supabase, [turn on row level security](https://supabase.com/docs/guides/database/postgres/row-level-security) for the table and add no policy that lets a user write. In Firestore, refuse client writes in the [security rules](https://firebase.google.com/docs/firestore/security/get-started). The project's public key ships in the extension, so an open table lets anyone give themselves Pro.
 - Which statuses count as paid is a decision. The samples here use `trialing`, `active` and `past_due`. A `past_due` customer keeps access while the provider retries the card, and sees a message asking them to update it.
 
 ## Write it in one place
@@ -30,6 +32,8 @@ The samples call two storage functions that you write for your database:
 
 **The lock matters.** Two events can arrive together. Without a lock, the slower handler can save older data last. In Postgres, use [`SELECT ... FOR UPDATE`](https://www.postgresql.org/docs/current/explicit-locking.html). In Firestore, read the document inside a server-side [transaction](https://firebase.google.com/docs/firestore/transaction-data-contention). The lock covers one account, so other customers don't wait.
 
+**Limit the wait.** Give every call to the provider a time limit, about 10 seconds. The row stays locked until the provider answers, and the webhook has to answer too.
+
 **Let errors through.** If the provider or the database fails, the webhook must answer with a 5xx status, so that the provider sends the event again.
 
 **If the handler can't call the provider's API**, save the event's content together with its time, and skip an event that is older than the saved one. Apply an event with the same time. Paddle documents [`occurred_at`](https://developer.paddle.com/webhooks/about/respond-to-webhooks) for this. For Stripe, read the current state instead: its docs say [not to order events by `created`](https://docs.stripe.com/webhooks).
@@ -39,7 +43,7 @@ The samples call two storage functions that you write for your database:
 `GET /access` checks the sign-in token, reads the record and returns only what the screen needs:
 
 ```json
-{ "paid": true, "plan": "yearly", "status": "active", "periodEnd": 1798761600 }
+{ "paid": true, "plan": "yearly", "status": "active", "periodEnd": 1798761600, "endsAt": null }
 ```
 
 Leave out customer IDs and anything else from the provider. A call from an extension page or the service worker is a cross-origin request, so answer with CORS headers for your extension's origin. Then the extension [doesn't need a host permission](https://developer.chrome.com/docs/extensions/develop/concepts/network-requests) for your server.
@@ -77,7 +81,8 @@ export async function hasPro() {
 
 - Call `refreshAccess` when the browser starts, when the popup or side panel opens, and after sign-in.
 - Every screen calls `hasPro`. Screens that stay open listen to `chrome.storage.onChanged`.
-- Content scripts can read `chrome.storage.local` by default. Keep the sign-in token away from them with [`setAccessLevel`](https://developer.chrome.com/docs/extensions/reference/api/storage), and treat messages from content scripts [as possibly crafted by the page](https://developer.chrome.com/docs/extensions/develop/security-privacy/stay-secure).
+- Content scripts can read `chrome.storage.local` by default. Keep the sign-in token away from them with [`setAccessLevel`](https://developer.chrome.com/docs/extensions/reference/api/storage), and treat messages from content scripts [as possibly crafted by the page](https://developer.chrome.com/docs/extensions/develop/security-privacy/stay-secure). The page can also press the buttons that you add to it, so check [`event.isTrusted`](https://developer.mozilla.org/en-US/docs/Web/API/Event/isTrusted) before a click spends credits or opens checkout.
+- If the extension listens to Firestore instead of calling `GET /access`, skip snapshots with [`metadata.fromCache`](https://firebase.google.com/docs/firestore/manage-data/enable-offline). When the browser starts offline they are empty, and a paying customer would look free.
 
 ## Wait for a payment
 

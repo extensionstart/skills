@@ -70,6 +70,8 @@ This flow returns only an ID token, which is all that sign-in needs. If the exte
 
 A password form works inside the extension. A sign-in link in an email opens in a tab, and the popup closes when the person goes to their inbox. So finish that sign-in on a web page of yours, or send a code that the person types into the extension. Save the "code sent" state, so the popup shows the right screen when it opens again.
 
+Connect a purchase to an account only when its email is verified. Firebase puts `email_verified` in the token. On Supabase, keep "Confirm email" on and connect [your own email service](https://supabase.com/docs/guides/auth/auth-smtp), because the built-in one writes only to your project's team.
+
 ## Use the session
 
 - The service worker keeps the session and makes the calls to the server. Other parts of the extension ask it by message.

@@ -4,7 +4,7 @@ description: Adds payments to a Chrome, Edge or Firefox extension with Stripe, P
 license: MIT
 metadata:
   author: ExtensionStart
-  version: "1.0.0"
+  version: "1.0.1"
 ---
 
 # Payments in a browser extension
@@ -82,10 +82,13 @@ Look for these, worst first:
 - A webhook handler that skips the signature check, or parses the JSON before checking it. The signature covers the raw body.
 - A price, an amount or a price ID taken from the request.
 - A server endpoint that does paid work without reading the access record.
+- An access record that the extension's public key can write: a Supabase table without row level security, or open Firestore rules.
 - A handler that saves the event's content as it arrives, or orders Stripe events by `created`. Stripe [says not to](https://docs.stripe.com/webhooks).
 - One `plan` field for both the subscription and the lifetime purchase.
 - A failed request that turns Pro off.
 - A trial or a free limit counted only in extension storage.
+- A button on web pages that spends credits or opens checkout without checking `event.isTrusted`. The page's own script can press it.
+- An empty Firestore snapshot from the cache (`metadata.fromCache`) read as "free" after an offline start.
 - `chrome.identity.getAuthToken` in an extension that also ships to Edge, which [doesn't support it](https://learn.microsoft.com/en-us/microsoft-edge/extensions/developer-guide/api-support).
 - Two quick clicks on "Upgrade" that create two customers or two subscriptions.
 

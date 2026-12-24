@@ -11,13 +11,13 @@ Read [access-record.md](access-record.md) first. It explains the record and the 
    - `checkout.session.completed` and `checkout.session.async_payment_succeeded`
    - `customer.subscription.created`, `.updated`, `.deleted`, `.paused` and `.resumed`
    - `charge.refunded`
-5. Save the secret key and the webhook secret in the server's secret store.
+5. Create the secret key with [only the permissions this code needs](https://docs.stripe.com/keys/restricted-api-keys): write for Customers, Checkout Sessions and the customer portal, and read for Subscriptions, PaymentIntents, Charges and Prices. Such a key starts with `rk_`. Save it and the webhook secret in the server's secret store.
 
 Use API version `2025-03-31.basil` or later: the period end [moved to the subscription's items](https://docs.stripe.com/changelog/basil/2025-03-31/deprecate-subscription-current-period-start-and-end) there.
 
 ## Server code
 
-`stripe` is the Stripe SDK client, and the caller passes in the secrets. In TypeScript, cast `latest_charge` to `Stripe.Charge`: it is an object here because the list call expands it.
+`stripe` is the Stripe SDK client, and the caller passes in the secrets. Create it with `new Stripe(key, { timeout: 10_000 })`: the account's row stays locked until Stripe answers, and the SDK would wait 80 seconds. In TypeScript, cast `latest_charge` to `Stripe.Charge`: it is an object here because the list call expands it.
 
 ```js
 // server/billing.js: the only code that writes access records.
@@ -32,6 +32,7 @@ export const toClient = (access) => ({
   plan: access.lifetime ? "lifetime" : (access.subscription?.plan ?? null),
   status: access.subscription?.status ?? null,
   periodEnd: access.subscription?.periodEnd ?? null,
+  endsAt: access.subscription?.endsAt ?? null,
 });
 
 /** What this customer has in Stripe right now. */
@@ -62,6 +63,7 @@ async function readFromStripe(stripe, access) {
           status: current.status,
           plan: item.price.metadata.plan ?? null,
           periodEnd: item.current_period_end,
+          endsAt: current.cancel_at ?? (current.cancel_at_period_end ? item.current_period_end : null),
         }
       : null,
     lifetime: lifetime?.id ?? null,
@@ -143,7 +145,7 @@ What this gives you:
 - **One customer per account.** The customer is created and saved before checkout, so every later event finds its account.
 - **The trial is given once**, and a customer who already pays can't buy the same thing again. Two open checkout tabs can still end in two subscriptions. Stripe has a [setting that limits customers to one subscription](https://docs.stripe.com/payments/checkout/limit-subscriptions): turn it on too.
 
-Also call `syncAccess` when the success page loads. Stripe [recommends this next to the webhook](https://docs.stripe.com/checkout/fulfillment), because webhooks can be delayed. Add `?session_id={CHECKOUT_SESSION_ID}` to `success_url`, and [Stripe fills in the session ID](https://docs.stripe.com/payments/checkout/custom-success-page). The page sends it to your server, which reads the session from Stripe and finds the account by its customer.
+Also call `syncAccess` when the success page loads. Stripe [recommends this next to the webhook](https://docs.stripe.com/checkout/fulfillment), because webhooks can be delayed. Add `?session_id={CHECKOUT_SESSION_ID}` to `success_url`, and [Stripe fills in the session ID](https://docs.stripe.com/payments/checkout/custom-success-page). The page sends it to your server, which reads the session from Stripe and finds the account by its customer. Host the page on your website: Supabase [turns HTML from its functions into plain text](https://supabase.com/docs/guides/functions/limits).
 
 ## Decisions to make
 
@@ -152,8 +154,11 @@ Also call `syncAccess` when the success page loads. Stripe [recommends this next
 - **Trial without a card.** Add `payment_method_collection: "if_required"` to the session, and `trial_settings: { end_behavior: { missing_payment_method: "cancel" } }` inside `subscription_data`. See [free trials](https://docs.stripe.com/payments/checkout/free-trials).
 - **From a subscription to lifetime.** The code lets a subscriber buy lifetime. When that payment succeeds, cancel the subscription, or the customer pays twice.
 - **Refunds.** A full refund of the lifetime purchase removes it. A partial refund keeps it, because `refunded` on a charge is [true only for a full refund](https://docs.stripe.com/api/charges/object). To end a subscription, [cancel it and choose the refund there](https://docs.stripe.com/billing/subscriptions/cancel).
-- **Sales tax.** Stripe can be the merchant of record through [Managed Payments](https://docs.stripe.com/payments/managed-payments/update-checkout). Check [which products and countries it covers](https://docs.stripe.com/payments/managed-payments/eligibility) first.
+- **Sales tax.** Stripe can be the merchant of record through [Managed Payments](https://docs.stripe.com/payments/managed-payments/update-checkout). Check [which products and countries it covers](https://docs.stripe.com/payments/managed-payments/eligibility) first. With Stripe Tax instead, set `automatic_tax: { enabled: true }` and also `customer_update: { address: "auto" }`. The customer already exists here, and Stripe otherwise [uses the saved address, not the one typed at checkout](https://docs.stripe.com/tax/checkout/page).
+- **Showing prices.** `unit_amount` counts the currency's smallest unit, and [some currencies have no decimals](https://docs.stripe.com/currencies#zero-decimal): `1000` is $10.00 but ¥1000. Use Stripe's list for this. `Intl.NumberFormat` disagrees with it for a few currencies.
 
 ## Manage and cancel
 
 Give customers a "Manage subscription" button. The server creates a [customer portal](https://docs.stripe.com/customer-management) session with `stripe.billingPortal.sessions.create({ customer, return_url })`, using the customer ID from the record and never one from the request. The extension opens the returned `url` in a tab. Create a new session for every click, because [the link expires after minutes](https://docs.stripe.com/customer-management/integrate-customer-portal).
+
+A cancellation in the portal keeps the status `active` and [sets `cancel_at`, or `cancel_at_period_end` in classic billing mode](https://docs.stripe.com/customer-management/integrate-customer-portal). The code above reads both into `endsAt`.

@@ -71,6 +71,7 @@ export async function readFromPaddle(customerId, { token, api = "https://api.pad
     while (url) {
       const response = await fetch(url, {
         headers: { Authorization: `Bearer ${token}`, "Paddle-Version": "1" },
+        signal: AbortSignal.timeout(10_000),
       });
       if (!response.ok) throw new Error(`Paddle answered ${response.status}`);
       const { data, meta } = await response.json();
@@ -96,6 +97,7 @@ export async function readFromPaddle(customerId, { token, api = "https://api.pad
           status: current.status,
           plan: current.items[0].price.custom_data?.plan ?? null,
           periodEnd: current.current_billing_period?.ends_at ?? null,
+          endsAt: current.scheduled_change?.action === "cancel" ? current.scheduled_change.effective_at : null,
         }
       : null,
     lifetime: lifetime?.id ?? null,
@@ -109,7 +111,7 @@ For the sandbox, pass `api: "https://sandbox-api.paddle.com"`. Filter by product
 ## Decisions to make
 
 - **Failed renewals.** Paddle recommends [full access while `past_due`](https://developer.paddle.com/build/subscriptions/provision-access-webhooks), with a message that links to the customer portal.
-- **Trials.** A trial [belongs to a price](https://developer.paddle.com/build/trials/create-trial). For accounts that have already had one, use a second price without a trial.
+- **Trials.** A trial [belongs to a price](https://developer.paddle.com/build/trials/create-trial). For accounts that have already had one, use a second price without a trial. A trial that starts at checkout takes a card: [trials without one](https://developer.paddle.com/build/subscriptions/cardless-trials) can only be created through the API.
 - **Refunds.** Most live refunds [wait for Paddle's approval](https://developer.paddle.com/build/transactions/create-transaction-adjustments). Remove a lifetime purchase when the refund is `approved`, not when it is requested.
 - **From a subscription to lifetime.** When the lifetime payment succeeds, cancel the subscription, or the customer pays twice.
 

@@ -1,6 +1,6 @@
 {
   "name": "extensionstart",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Add payments to a Chrome, Edge or Firefox extension with Stripe, Polar or Paddle, or start a new paid extension from an open-source starter.",
   "author": {
     "name": "ExtensionStart",

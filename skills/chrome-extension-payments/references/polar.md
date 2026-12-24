@@ -26,6 +26,7 @@ The server does this:
    - `external_customer_id`: your account ID.
    - `success_url`: your thank-you page. Reaching it isn't proof of payment.
    - `allow_trial: false` when this account has already had a trial.
+   - `customer_ip_address`: the buyer's address, taken from the request. Polar picks the currency and the billing country by it, and [would see your server's address](https://polar.sh/docs/features/checkout/session#currency-and-customer-ip-address) otherwise.
 
 The extension opens the returned `url` in a tab. Create a new session for every click, because sessions expire after 24 hours.
 
@@ -46,7 +47,10 @@ const PRO_BENEFIT_ID = "00000000-0000-0000-0000-000000000000"; // your "Pro feat
 export async function readFromPolar(accountId, { token, api = "https://api.polar.sh" }) {
   const response = await fetch(
     `${api}/v1/customers/external/${encodeURIComponent(accountId)}/state`,
-    { headers: { Authorization: `Bearer ${token}`, "Polar-Version": "2026-10" } },
+    {
+      headers: { Authorization: `Bearer ${token}`, "Polar-Version": "2026-10" },
+      signal: AbortSignal.timeout(10_000),
+    },
   );
   if (response.status === 404) return { paid: false }; // never bought anything
   if (!response.ok) throw new Error(`Polar answered ${response.status}`);
@@ -55,7 +59,7 @@ export async function readFromPolar(accountId, { token, api = "https://api.polar
 }
 ```
 
-For the sandbox, pass `api: "https://sandbox-api.polar.sh"`. The same answer also lists the [active subscriptions](https://polar.sh/docs/integrate/customer-state), for the plan name and the period end.
+For the sandbox, pass `api: "https://sandbox-api.polar.sh"`. The same answer also lists the [active subscriptions](https://polar.sh/docs/integrate/customer-state), for the plan name and the period end. When `cancel_at_period_end` is true there, the plan ends on that day instead of renewing.
 
 With Polar, the record can be as small as this `paid` value. Test one case in the sandbox: someone buys lifetime while a subscription runs, and then the subscription ends. Pro must stay.
 
@@ -87,6 +91,7 @@ const post = (path, body) =>
     method: "POST",
     headers: { "Content-Type": "application/json", "Polar-Version": "2026-10" },
     body: JSON.stringify({ organization_id: ORGANIZATION_ID, ...body }),
+    signal: AbortSignal.timeout(10_000),
   });
 
 /** The customer typed a key. Takes one of its device slots. */

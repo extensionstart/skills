@@ -4,7 +4,7 @@ description: Starts a new Chrome, Edge or Firefox extension that charges money, 
 license: MIT
 metadata:
   author: ExtensionStart
-  version: "1.0.0"
+  version: "1.0.1"
 ---
 
 # Start a new paid extension
@@ -35,7 +35,7 @@ Stripe with Firebase is the path that has run end to end. In the starter, Polar,
 
 ## 2. Create the project
 
-It needs Node 22.12 or later, git and [pnpm](https://pnpm.io/installation). Run this in the folder that should contain the new project, and add the other flags from step 1:
+It needs Node 22.13 or later, git and [pnpm](https://pnpm.io/installation). Run this in the folder that should contain the new project, and add the other flags from step 1:
 
 ```bash
 pnpm create extstart@0.5.0 my-extension --yes --on-page no --side-panel no

@@ -33,7 +33,7 @@ Any future date and any security code work. Sources: [Stripe](https://docs.strip
 | Send the same webhook again | Nothing changes |
 | Send an old webhook after a newer one | The record keeps the current state |
 | Change one character in the webhook body | `400` or `403`, and nothing is saved |
-| Cancel at the end of the period | Pro stays until that day, then ends |
+| Cancel at the end of the period | The screen says when Pro ends, and Pro stays until that day |
 | Let a renewal fail | What you decided for `past_due`, with a message to update the card |
 | Refund a lifetime purchase in full | Pro ends |
 | Buy lifetime, then let the old subscription end | Pro stays |
@@ -43,6 +43,7 @@ Any future date and any security code work. Sources: [Stripe](https://docs.strip
 | Go offline and open the popup | The last known plan, no paywall for a paying customer |
 | Stop the service worker while the payment is open | Pro still unlocks |
 | Write `paid: true` into the extension's storage | The screen changes, the server still refuses paid work |
+| Write `paid: true` into the database with the key that ships in the extension | The database refuses |
 
 To send an event again: `stripe events resend <event-id>`, "Redeliver" in [Polar's delivery log](https://polar.sh/docs/integrate/webhooks/delivery), or a simulation in Paddle. To move a Stripe subscription through time, use [simulations](https://docs.stripe.com/billing/testing). Chrome shows how to [stop the service worker in a test](https://developer.chrome.com/docs/extensions/how-to/test/test-serviceworker-termination-with-puppeteer).
 
